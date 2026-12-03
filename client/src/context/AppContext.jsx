@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useMemo } from "react";
 import api from "../api/api";
 import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
+import debounce from "lodash.debounce";
 
 const AppContext = createContext(undefined);
 
@@ -173,6 +174,50 @@ export function AppContextProvider({ children }) {
                 },[user]
             )
 
+            const handleChat = useCallback(
+                async(prompt) => {
+                    if(!user || !activeProject) return;
+                    setChatLoading(true);
+                    try{
+                        const {data} = await api.post(`/api/projects/${activeProject._id}/chat`, {prompt});
+                        setActiveProject(data);
+                        if(data.errors && data.errors.length > 0){
+                            toast.error(`$data{data.errors.length} revision patch(es) failed`);
+                        }else{
+                            toast.success("Updated to version ${data.version}");
+                        }
+                    } catch(err){
+                        console.error("Revision request failed:", err);
+                        setChatLoading(false);
+                    }
+                },[activeProject, user]
+            )
+
+            const debouncedSave = useMemo(
+                ()=>debounce(async(files, id)=>{
+                    try {
+                        await api.put(`/api/projects/${id}/files`, {files})
+                    } catch (err) {
+                        console.error("Failed to auto-save files:", err);
+                        toast.error("Failed to save code modifications");
+                    }
+                },1000), [],
+            )
+
+            useEffect(()=>{
+                return ()=>{
+                    debouncedSave.cancel();
+                }
+            },[debouncedSave])
+
+            const updateProjectFiles = useCallback(
+                async (files) => {
+                    if(!activeProject || !user) 
+                        return;
+                    debouncedSave(files, activeProject._id)
+                },[activeProject, user, debouncedSave]
+            )
+
     return (
         <AppContext.Provider value={{
         user, 
@@ -192,7 +237,9 @@ export function AppContextProvider({ children }) {
         loadProjects, 
         loadProject, 
         handleGenerate, 
-        handleDelete
+        handleDelete,
+        logout,
+        updateProjectFiles
         }}>
             {children}
         </AppContext.Provider>
