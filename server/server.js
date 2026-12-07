@@ -2,8 +2,15 @@ import express from "express";
 import "dotenv/config";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import { connectDB } from "./config/db";
-import authRouter from "./routes/authRoutes";
+import { connectDB } from "./config/db.js";
+import authRouter from "./routes/authRoutes.js";
+import projectRouter from "./routes/projectRoutes.js";
+import dns from "dns";
+
+dns.setServers([
+    '1.1.1.1',
+    '8.8.8.8'
+])
     
 const app = express();
 
@@ -16,6 +23,7 @@ app.use(express.json());
 
 app.get("/", (req, res)=> res.send("Server is running!"))
 app.use('/api/auth', authRouter)
+app.use("/api/projects", projectRouter)
 
 // Centralized error handling
 app.use((rr, _req, res, _next)=>{
