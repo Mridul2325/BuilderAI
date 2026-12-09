@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { SandpackCodeEditor, SandpackLayout, SandpackPreview, SandpackProvider, useSandpack } from '@codesandbox/sandpack-react'
-import { detectDependencies } from '../utils/sandpackUtils'
+import { detectDependencies, ensureStylesheetImport } from '../utils/sandpackUtils'
 import { useAppContext } from '../context/AppContext';
 import SandpackErrorMonitor from './SandpackErrorMonitor';
 
 // Watches for file edits inside Sandpack editor
-function SandpackFileWatcher ({onLiveFileChange}){
+function SandpackFileWatcher (){
     const { sandpack } = useSandpack();
     const { files } = sandpack;
     const { activeProject, updateProjectFiles } = useAppContext()
@@ -30,45 +30,23 @@ function SandpackFileWatcher ({onLiveFileChange}){
             }
         }
 
-        // Sync live files to parent
-        onLiveFileChange(updatedFiles)
         if(hasChanges){
             updateProjectFiles(updatedFiles)
         }
 
-    }, [files])
+    }, [files, updateProjectFiles])
     return null;
 }
 
 const PreviewPanel = ({project, activeFile, showCode}) => {
 
     const [showErrorOverlay, setShowErrorOverlay] = useState(true)
-    const[liveFiles, setLiveFiles] = useState(project.files);
-    const[prevProjectKey, setPrevProjectKey] = useState(`${project._id}-${project.version}`)
 
-    const currentKey = `${project._id}-${project.version}`;
-    if(prevProjectKey !== currentKey){
-        setPrevProjectKey(currentKey);
-        setLiveFiles(project.files);
-    }
-
-    const handleLiveFilesChange = (newFiles)=>{
-        setLiveFiles((prev)=>{
-            let changed  = false;
-            for(const [p, code] of Object.entries(newFiles)){
-                if(prev[p] !== code){
-                    changed = true;
-                    break;
-                }
-            }   
-            return changed ? newFiles : prev;
-        })
-    }
-
-    // Convert liveFiles to sandPack format
+    // Let Sandpack own live edits; feed it persisted files only on project/version changes.
+    const filesWithStylesheet = useMemo(()=>ensureStylesheetImport(project.files), [project.files])
     const sandpackFiles = useMemo(()=>{
         const spFiles = {};
-        for(const [path, content] of Object.entries(liveFiles)){
+        for(const [path, content] of Object.entries(filesWithStylesheet)){
             const fileCode = typeof content === "string" ? content : content?.content || "";
             spFiles[path] = {
                 code: fileCode,
@@ -76,16 +54,16 @@ const PreviewPanel = ({project, activeFile, showCode}) => {
             }
         }
         return spFiles;
-    },[liveFiles, activeFile])
+    },[filesWithStylesheet, activeFile])
 
-    // Detect dependencies from import statements using liveFiles
+    // Detect dependencies from imports in the persisted project files.
     const dependencies = useMemo(()=>{
-        return detectDependencies(liveFiles);
-    },[liveFiles])
+        return detectDependencies(project.files);
+    },[project.files])
 
   return (
     <div className='h-full w-full'>
-        <SandpackProvider key = {project._id} template='react'
+        <SandpackProvider key = {`${project._id}-${project.version}`} template='react'
         files={sandpackFiles}
         customSetup={{dependencies}}
         options={{
@@ -121,7 +99,7 @@ const PreviewPanel = ({project, activeFile, showCode}) => {
             }
         }}>
 
-        <SandpackFileWatcher onLiveFileChange={handleLiveFilesChange}/>
+        <SandpackFileWatcher/>
         <SandpackErrorMonitor onErrorChange={setShowErrorOverlay}/>
         <SandpackLayout style={{
             height: "100%",

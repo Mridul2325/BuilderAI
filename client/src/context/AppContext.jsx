@@ -199,7 +199,7 @@ export function AppContextProvider({ children }) {
                         await api.put(`/api/projects/${id}/files`, {files})
                     } catch (err) {
                         console.error("Failed to auto-save files:", err);
-                        toast.error("Failed to save code modifications");
+                        toast.error(err?.response?.data?.error || "Failed to save code modifications");
                     }
                 },1000), [],
             )

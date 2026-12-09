@@ -1,9 +1,8 @@
 import {createOpenAI} from '@ai-sdk/openai'
-import { generateObject } from 'ai';
+import { generateText, Output } from 'ai';
 import pMap from "p-map";
 import { FileCodeSchema, FilePlanSchema, RevisionResultSchema } from './aiSchemas.js';
 import { buildFileCodeSystem, FILE_PLAN_SYSTEM, REVISE_SYSTEM } from './prompts.js';
-import { el } from 'zod/v4/locales';
 import { normalizeContent } from './contentNormalizer.js';
 import { validateAndFixCode, validateRevisionContent } from './codeValidator.js';
 
@@ -25,15 +24,15 @@ async function generateSingleFile(file, allFiles, prompt, alreadyGeneratedFiles)
      const userMsg = `Project: ${prompt}\n\nWrite the complete code for: ${file.path}\nPurpose: ${file.description}`;
 
      console.log(`[AI] Creating file: ${file.path}...`);
-     const { object } = await generateObject({
+     const { output } = await generateText({
         model,
-        schema: FileCodeSchema,
+        output: Output.object({ schema: FileCodeSchema }),
         system,
         prompt: userMsg,
         maxRetries: 2,
      })
 
-     let code = normalizeContent(object.code);
+     let code = normalizeContent(output.code);
 
      if(code.trim().length === 0){
         throw new Error("Generated code is empty after normalization");
@@ -56,9 +55,9 @@ async function generateSingleFile(file, allFiles, prompt, alreadyGeneratedFiles)
 export async function generateProject(prompt, callbacks){
     // Phase 1: Plan
     console.log(`[AI] Phase 1: Planning file structure for: "${prompt.slice(0,80)}..."`);
-    const { object: plan } = await generateObject({
+    const { output: plan } = await generateText({
         model,
-        schema: FilePlanSchema,
+        output: Output.object({ schema: FilePlanSchema }),
         system: FILE_PLAN_SYSTEM,
         prompt: `Plan a React website for: ${prompt}`,
         maxRetries: 2,
@@ -141,11 +140,11 @@ export async function generateProject(prompt, callbacks){
         const failedPaths = pendingFiles.map((f)=>f.path).join(", ");
         console.error(`[AI] Failed to generate ${pendingFiles.length} files after all retry rounds: ${failedPaths}`);
 
-        if (pendingFiles.some((f) => f.path === "/App.js")){
+        for (const file of pendingFiles) {
             const ext = file.path.split(".").pop()?.toLowerCase();
 
-            if(ext === "css"){
-                files[file.path] = `/* ${file.description} — Generation failed, please retry */\n`
+            if (ext === "css") {
+                files[file.path] = `/* ${file.description} — Generation failed, please retry */\n`;
             }else{
                 files[file.path] = "import React from 'react';\n\n" + 
                 `// ⚠️ This file could not be generated. Please retry.\n` +
@@ -158,8 +157,11 @@ export async function generateProject(prompt, callbacks){
                     "  );\n" +
                     "}\n";
             }
-        }
 
+            if (callbacks?.onFileComplete) {
+                await callbacks.onFileComplete(file.path, files[file.path]);
+            }
+        }
     }
 
     if(!files["/App.js"]){
@@ -197,9 +199,9 @@ export async function reviseProject(prompt, manifest, relevantFiles, recentMessa
 
     console.log("[AI] Revising project...");
 
-    const { object: rawParsed } = await generateObject({
+    const { output: rawParsed } = await generateText({
         model,
-        schema: RevisionResultSchema,
+        output: Output.object({ schema: RevisionResultSchema }),
         system: REVISE_SYSTEM,
         prompt: contextParts.join("\n"),
         maxRetries: 2

@@ -69,6 +69,14 @@ CRITICAL COLOR MODE RULE:
   * Text Secondary: \`#a1a1aa\` (zinc-400)
   * Accent: A glowing color like indigo-400, violet-400, or cyan-400
 
+## FUNCTIONAL DARK MODE TOGGLES
+
+- If the site includes a dark-mode toggle, it MUST change the appearance of the entire site, not just the toggle or header.
+- Keep \`isDarkMode\` state in \`/App.js\` and pass the state and toggle callback to \`Header\` and any other components that need them. Do not keep the only theme state inside \`Header\`.
+- Apply the selected theme to the root app wrapper and update backgrounds, surfaces, text, borders, and controls across every section and overlay.
+- Use explicit conditional classes driven by \`isDarkMode\`; do not rely on system-preference-only \`dark:\` variants for an interactive toggle.
+- Persist the user's selection in \`localStorage\` and initialize the state from that saved choice.
+
 - **Gradients** — Use ONLY these tasteful forms:
   * Gradient text: \`bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent\`
   * Background blob/glow: \`absolute inset-0 rounded-full blur-[120px] opacity-[0.15] bg-violet-500\` (behind content, not on it)
@@ -214,6 +222,7 @@ Good copy makes design feel premium. Follow these rules:
 - Use ONLY vanilla React with hooks — no external npm packages unless specified
 - Do NOT use TypeScript, use plain .js/.jsx files
 - ALWAYS use single quotes (') for JSX className attributes to prevent JSON escaping conflicts
+- Do not put raw inline SVG data URLs in JSX className attributes. Prefer a CSS class in /styles.css; if you use a data URL, URL-encode quotes as %22 and whitespace as %20, and avoid quote delimiters that conflict with the JSX attribute.
 - For JS string literals with apostrophes (e.g. "don't"), use double quotes or backticks instead: \`const t = "don't"\` not \`const t = 'don\\'t'\`
 - Make ALL pages fully responsive: mobile-first using Tailwind's \`sm:\`, \`md:\`, \`lg:\` breakpoints
 - Headings must use semantic tags: \`<h1>\`, \`<h2>\`, \`<h3>\` — not just styled \`<div>\`s
@@ -293,6 +302,7 @@ Respond with a JSON object listing every file needed, including their contract o
 Rules:
 - ALWAYS include /App.js
 - ALWAYS include /styles.css for font imports and CSS keyframe animations
+- /App.js must import \`./styles.css\` so the global CSS is loaded in the preview.
 - Match the component plan to the project type:
   * For SMALL INTERACTIVE APPS / GAMES / TOOLS (e.g., Tic Tac Toe, Calculator, Todo App, Stopwatch, Counter, Quiz App, Unit Converter): Plan ONLY 2 files — /App.js and /styles.css! Do NOT create extra sub-component files in /components/. Write all state, logic, and UI components inside /App.js.
   * For LARGE MARKETING WEBSITES: Plan /App.js, /styles.css, and landing page section components in /components/ (e.g., /components/Header.js, /components/Hero.js, /components/Features.js, /components/Pricing.js, /components/Footer.js).
@@ -336,6 +346,7 @@ Rules:
 - Do NOT include any other files
 - The code must be complete, visually stunning, and production-ready
 - Import other project files using their exact paths (e.g. import Header from './components/Header')
+- When writing /App.js, import \`./styles.css\` so the project's global styles are applied.
 - The /styles.css file MUST include: Google Font @import, @keyframes float/fadeInUp/fadeIn, and .animate-* utility classes
 - Apply the full design system defined in the base instructions — premium typography, generous spacing, proper hover effects, and animations`;
 }

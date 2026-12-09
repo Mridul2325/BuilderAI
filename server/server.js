@@ -21,12 +21,12 @@ app.use(cookieParser());
 app.use(express.json());
 
 
-app.get("/", (req, res)=> res.send("Server is running!"))
+app.get("/", (_req, res)=> res.send("Server is running!"))
 app.use('/api/auth', authRouter)
 app.use("/api/projects", projectRouter)
 
 // Centralized error handling
-app.use((rr, _req, res, _next)=>{
+app.use((err, _req, res, _next)=>{
     console.error(`[Error] ${err.message}`);
     res.status(500).json({error: err.message})
 })
