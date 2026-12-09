@@ -1,16 +1,31 @@
 import { ArrowRightIcon, CloudUploadIcon, FileTextIcon, Loader2Icon, MicIcon, XIcon } from 'lucide-react'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
+import api from '../api/api'
 
 const MAX_FILES = 5;
-const MAX_TOTAL_BYTES = 60 * 1024; // Keep well under Express 100kb JSON limit
-const ACCEPTED_EXTENSIONS = ".txt,.md,.json,.csv,.html,.htm,.css,.js,.jsx,.ts,.tsx,.svg,.xml,.yaml,.yml";
+const MAX_TOTAL_BYTES = 60 * 1024; // Keep under prompt payload limits
+const MAX_PDF_BYTES = 1.5 * 1024 * 1024; // 1.5 MB raw PDF cap
+const ACCEPTED_EXTENSIONS = ".pdf,.txt,.md,.json,.csv,.html,.htm,.css,.js,.jsx,.ts,.tsx,.svg,.xml,.yaml,.yml";
 const TEXT_EXT_REGEX = /\.(txt|md|json|csv|html|htm|css|js|jsx|ts|tsx|svg|xml|yaml|yml)$/i;
+
+function readFileAsBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+            const result = typeof reader.result === "string" ? reader.result : "";
+            resolve(result.split(",")[1] || "");
+        };
+        reader.onerror = () => reject(new Error("Failed to read file"));
+        reader.readAsDataURL(file);
+    });
+}
 
 const PromptInput = ({onSubmit, loading = false, placeholder = "Describe the website you want to build...", large = false, autoFocus = false, variant = "default"}) => {
 
     const [value, setValue] = useState("");
     const [attachedFiles, setAttachedFiles] = useState([]);
+    const [parsingFiles, setParsingFiles] = useState(false);
     const textareaRef = useRef(null);
     const fileInputRef = useRef(null);
     const fileInputId = useId();
@@ -33,24 +48,52 @@ const PromptInput = ({onSubmit, loading = false, placeholder = "Describe the web
 
         let runningBytes = attachedFiles.reduce((sum, f) => sum + f.size, 0);
         const nextFiles = [];
+        setParsingFiles(true);
 
-        for(const file of selected){
-            const isTextMime = file.type.startsWith("text/") || file.type === "application/json" || file.type === "image/svg+xml";
-            if(!isTextMime && !TEXT_EXT_REGEX.test(file.name)){
-                toast.error(`Unsupported file "${file.name}". Upload text, code, JSON, SVG, or markdown files.`);
-                continue;
+        try {
+            for(const file of selected){
+                const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+                const isTextMime = file.type.startsWith("text/") || file.type === "application/json" || file.type === "image/svg+xml";
+
+                if(isPdf){
+                    if(file.size > MAX_PDF_BYTES){
+                        toast.error(`PDF "${file.name}" must be under 1.5 MB.`);
+                        continue;
+                    }
+                    try {
+                        const base64 = await readFileAsBase64(file);
+                        const { data } = await api.post("/api/projects/extract-pdf", { data: base64 });
+                        const content = data?.text || "";
+                        if(runningBytes + content.length > MAX_TOTAL_BYTES){
+                            toast.error("Total extracted text must be under 60 KB.");
+                            break;
+                        }
+                        runningBytes += content.length;
+                        nextFiles.push({ name: file.name, size: content.length, content });
+                    } catch (err) {
+                        toast.error(err?.response?.data?.error || `Failed to read PDF "${file.name}".`);
+                    }
+                    continue;
+                }
+
+                if(!isTextMime && !TEXT_EXT_REGEX.test(file.name)){
+                    toast.error(`Unsupported file "${file.name}". Upload PDF, text, code, JSON, SVG, or markdown files.`);
+                    continue;
+                }
+                if(runningBytes + file.size > MAX_TOTAL_BYTES){
+                    toast.error(`Total attached files must be under 60 KB.`);
+                    break;
+                }
+                try {
+                    const content = await file.text();
+                    runningBytes += file.size;
+                    nextFiles.push({ name: file.name, size: file.size, content });
+                } catch {
+                    toast.error(`Failed to read "${file.name}".`);
+                }
             }
-            if(runningBytes + file.size > MAX_TOTAL_BYTES){
-                toast.error(`Total attached files must be under 60 KB.`);
-                break;
-            }
-            try {
-                const content = await file.text();
-                runningBytes += file.size;
-                nextFiles.push({ name: file.name, size: file.size, content });
-            } catch {
-                toast.error(`Failed to read "${file.name}".`);
-            }
+        } finally {
+            setParsingFiles(false);
         }
 
         if(nextFiles.length > 0){
@@ -89,7 +132,8 @@ const PromptInput = ({onSubmit, loading = false, placeholder = "Describe the web
         }
     }
 
-    const canSubmit = (value.trim().length > 0 || attachedFiles.length > 0) && !loading;
+    const isBusy = loading || parsingFiles;
+    const canSubmit = (value.trim().length > 0 || attachedFiles.length > 0) && !isBusy;
 
     if(variant === "glass"){
         return (
@@ -119,9 +163,9 @@ const PromptInput = ({onSubmit, loading = false, placeholder = "Describe the web
                 )}
 
                 <div className='flex items-center justify-between pb-3 px-3 gap-2'>
-                    <label htmlFor={fileInputId} title="Upload reference files (txt, md, json, html, css, js, svg)" className='border border-white/20 text-white/80 hover:text-white hover:bg-white/10 p-1.5 rounded-md cursor-pointer flex items-center justify-center transition'>
-                        <input ref={fileInputRef} type="file" id={fileInputId} accept={ACCEPTED_EXTENSIONS} multiple onChange={handleFileChange} disabled={loading} hidden/>
-                        <CloudUploadIcon size={18}/>
+                    <label htmlFor={fileInputId} title="Upload PDF or reference files" className='border border-white/20 text-white/80 hover:text-white hover:bg-white/10 p-1.5 rounded-md cursor-pointer flex items-center justify-center transition'>
+                        <input ref={fileInputRef} type="file" id={fileInputId} accept={ACCEPTED_EXTENSIONS} multiple onChange={handleFileChange} disabled={isBusy} hidden/>
+                        {parsingFiles ? <Loader2Icon size={18} className="animate-spin"/> : <CloudUploadIcon size={18}/>}
                     </label>
                     <div className='flex items-center justify-end gap-2'>
                         <button type='button' className='flex items-center justify-center p-1 text-white/70 hover:text-white cursor-pointer'>
@@ -156,9 +200,9 @@ const PromptInput = ({onSubmit, loading = false, placeholder = "Describe the web
         )}
 
         <div className='flex items-end gap-2'>
-            <label htmlFor={fileInputId} title="Upload reference files (txt, md, json, html, css, js, svg)" className='text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 p-1 rounded-md cursor-pointer flex items-center justify-center shrink-0 transition'>
-                <input ref={fileInputRef} type="file" id={fileInputId} accept={ACCEPTED_EXTENSIONS} multiple onChange={handleFileChange} disabled={loading} hidden/>
-                <CloudUploadIcon size={large ? 18 : 16}/>
+            <label htmlFor={fileInputId} title="Upload PDF or reference files" className='text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 p-1 rounded-md cursor-pointer flex items-center justify-center shrink-0 transition'>
+                <input ref={fileInputRef} type="file" id={fileInputId} accept={ACCEPTED_EXTENSIONS} multiple onChange={handleFileChange} disabled={isBusy} hidden/>
+                {parsingFiles ? <Loader2Icon size={large ? 18 : 16} className="animate-spin"/> : <CloudUploadIcon size={large ? 18 : 16}/>}
             </label>
 
             <textarea ref = {textareaRef} 

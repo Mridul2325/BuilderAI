@@ -1,6 +1,7 @@
 
 import { Project } from "../models/project.js";
 import crypto from "crypto"
+import { extractText } from "unpdf";
 import { generateProject } from "../services/ai.js";
 
 function hashContent(content){
@@ -316,4 +317,26 @@ export async function getPublicProject(req, res) {
         files: filesObj,
         version: project.version,
     })
+}
+
+// POST /api/projects/extract-pdf
+// Extract text content from an uploaded base64 PDF (auth-protected)
+export async function extractPdfText(req, res) {
+    const { data } = req.body;
+    if (!data || typeof data !== "string" || data.length > 2_100_000) {
+        return res.status(400).json({ error: "Valid PDF payload under 1.5 MB is required" });
+    }
+
+    const buffer = Buffer.from(data, "base64");
+    if (buffer.length < 5 || buffer.subarray(0, 5).toString("ascii") !== "%PDF-") {
+        return res.status(400).json({ error: "Invalid PDF file" });
+    }
+
+    const { text } = await extractText(new Uint8Array(buffer), { mergePages: true });
+    const cleaned = (text || "").trim().slice(0, 30_000);
+    if (!cleaned) {
+        return res.status(400).json({ error: "No readable text found in PDF" });
+    }
+
+    res.json({ text: cleaned });
 }
