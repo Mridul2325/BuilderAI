@@ -3,13 +3,15 @@ import jwt from 'jsonwebtoken'
 
 const JWT_SECRET = process.env.JWT_SECRET || "fallback_secret"
 
+const isProd = process.env.NODE_ENV === "production";
+
 // Help to set cookie
 const setsessionCookie = (res, payload) => {
     const token = jwt.sign(payload, JWT_SECRET, {expiresIn: "30d"})
     res.cookie('token', token, {
         httpOnly: true, 
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
+        secure: isProd,
+        sameSite: isProd ? "none" : "lax",
         maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
         path: "/",
     })
@@ -82,8 +84,8 @@ export async function login(req, res) {
 export async function logout(req, res) {
     res.cookie("token", "", {
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
+        secure: isProd,
+        sameSite: isProd ? "none" : "lax",
         maxAge: 0,
         path: "/",
     })

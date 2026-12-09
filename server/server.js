@@ -14,9 +14,20 @@ dns.setServers([
     
 const app = express();
 
+if (process.env.NODE_ENV === "production" && !process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET must be set in production");
+}
+
+app.set("trust proxy", 1);
+
 connectDB();
 
-app.use(cors({origin: process.env.ORIGINS.split(","), credentials: true}));
+const allowedOrigins = (process.env.ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(cookieParser());
 app.use(express.json());
 
