@@ -1,5 +1,6 @@
 // Post-generation code validator and auto-fixer
 // Repairs common AI code generation errors before saving to DB using regex checks
+import { parse } from "@babel/parser";
 
 // Void HTML elements that must be self-closed in JSX
 const VOID_ELEMENTS = ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"];
@@ -288,4 +289,20 @@ function fixImportPaths(code, filePath, allPlannedFiles) {
     });
 
     return { code: newCode, warnings };
+}
+
+// Parse JS/JSX with Babel to catch syntax errors before saving or previewing
+export function validateSyntax(code, filePath) {
+    if (!filePath.endsWith(".js") && !filePath.endsWith(".jsx")) {
+        return { valid: true, error: null };
+    }
+    try {
+        parse(code, {
+            sourceType: "module",
+            plugins: ["jsx"],
+        });
+        return { valid: true, error: null };
+    } catch (err) {
+        return { valid: false, error: err.message };
+    }
 }

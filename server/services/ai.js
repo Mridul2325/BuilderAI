@@ -4,7 +4,7 @@ import pMap from "p-map";
 import { FileCodeSchema, FilePlanSchema, RevisionResultSchema } from './aiSchemas.js';
 import { buildFileCodeSystem, FILE_PLAN_SYSTEM, REVISE_SYSTEM } from './prompts.js';
 import { normalizeContent } from './contentNormalizer.js';
-import { validateAndFixCode, validateRevisionContent } from './codeValidator.js';
+import { validateAndFixCode, validateRevisionContent, validateSyntax } from './codeValidator.js';
 
 // --- OpenRouter Model Client Setup ---
 const MODEL = process.env.OPENROUTER_MODEL || "openrouter/free";
@@ -45,6 +45,26 @@ async function generateSingleFile(file, allFiles, prompt, alreadyGeneratedFiles)
 
      if(validation.warnings.length > 0){
         console.log(`[Validator] Code adjustments for ${file.path}:\n  - ${validation.warnings.join("\n  - ")}`);
+     }
+
+     let syntax = validateSyntax(code, file.path);
+     if (!syntax.valid) {
+        console.warn(`[Validator] Syntax error in ${file.path}: ${syntax.error}. Retrying with fix...`);
+        const repairPrompt = `Fix the JSX/JavaScript syntax error in ${file.path}.\nError: ${syntax.error}\n\nBroken code:\n\`\`\`javascript\n${code}\n\`\`\`\nReturn the complete fixed file. Never leave unescaped {, }, <, or > inside JSX text.`;
+        const { output: repaired } = await generateText({
+            model,
+            output: Output.object({ schema: FileCodeSchema }),
+            system,
+            prompt: repairPrompt,
+            maxRetries: 1,
+        });
+        code = normalizeContent(repaired.code);
+        const revalidated = validateAndFixCode(code, file.path, {allPlannedFiles: allFiles});
+        code = revalidated.code;
+        syntax = validateSyntax(code, file.path);
+        if (!syntax.valid) {
+            throw new Error(`Syntax error in ${file.path}: ${syntax.error}`);
+        }
      }
 
      console.log(`[AI] Created file: ${file.path} (${code.length} chars)`);
