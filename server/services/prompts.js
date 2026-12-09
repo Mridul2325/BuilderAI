@@ -238,7 +238,8 @@ Good copy makes design feel premium. Follow these rules:
 - Do NOT import packages that aren't react, react-dom, or standard sub-components.
 - Every component must return valid JSX wrapped in parentheses: \`return ( <div>...</div> );\`
 - Always import React: \`import React from 'react';\`
-- For event handlers, reference functions that are actually defined in scope, or use inline functions: \`onClick={() => {}}\`.`;
+- For event handlers, reference functions that are actually defined in scope, or use inline functions: \`onClick={() => {}}\`.
+- Never write raw {, }, <, or > as literal text inside JSX (especially inside <pre><code> blocks). Always wrap code snippets in template literals, e.g. {\`const fn = () => { return <div>Hi</div>; };\`}.`;
 
 export const REVISE_SYSTEM = `${BASE_SYSTEM}
 
