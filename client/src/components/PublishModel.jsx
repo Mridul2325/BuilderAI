@@ -1,11 +1,44 @@
 import { XIcon } from 'lucide-react';
-import React from 'react'
+import React, { useRef } from 'react'
+import toast from 'react-hot-toast';
 
 const PublishModel = ({publishUrl, onClose}) => {
-    const handleCopyLink = () => {
-        if(!publishUrl) return;
-        navigator.clipboard.writeText(publishUrl);
-        toast.success("Link copied to clipboard!");
+    const linkInputRef = useRef(null);
+
+    const copyFromInput = () => {
+        const input = linkInputRef.current;
+        if (!input) return false;
+
+        input.focus();
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+        return document.execCommand("copy");
+    };
+
+    const handleCopyLink = async () => {
+        if (!publishUrl) {
+            toast.error("No project link to copy.");
+            return;
+        }
+
+        try {
+            if (navigator.clipboard?.writeText) {
+                try {
+                    await navigator.clipboard.writeText(publishUrl);
+                } catch (clipboardError) {
+                    if (!copyFromInput()) throw clipboardError;
+                }
+            } else if (!copyFromInput()) {
+                throw new Error("Clipboard access is unavailable.");
+            }
+
+            toast.success("Link copied to clipboard!");
+        } catch (error) {
+            console.error("Failed to copy project link:", error);
+            toast.error("Could not copy link. Select and copy it manually.");
+            linkInputRef.current?.focus();
+            linkInputRef.current?.select();
+        }
     }
   return (
     <div className='absolute inset-0 bg-zinc-950/40 backdrop-blur-xs flex items-center justify-center z-50'>
@@ -24,7 +57,7 @@ const PublishModel = ({publishUrl, onClose}) => {
                     <label className="block text-[10px] font-semibold text-zinc-400 mb-1.5 uppercase tracking-widest">
                         Project Link
                     </label>
-                    <input type="text" readOnly value={publishUrl} className="w-full px-0 py-2 border-b border-zinc-200 text-sm text-zinc-900 bg-transparent outline-none"/>
+                    <input ref={linkInputRef} type="text" readOnly value={publishUrl} className="w-full px-0 py-2 border-b border-zinc-200 text-sm text-zinc-900 bg-transparent outline-none"/>
                 </div>
                 <div className='flex pt-2 gap-2'>
                     <button className='flex-1 py-2 bg-zinc-950 text-white text-xs font-medium hover:bg-zinc-800 transition-colors cursor-pointer rounded-lg text-center' onClick={handleCopyLink}>

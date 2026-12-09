@@ -95,7 +95,7 @@ export async function chat(req, res){
             name: project.name,
             description: project.description,
             files: filesObj,
-            mesaages: project.messages,
+            messages: project.messages,
             version: project.version,
             status: project.status,
             applied,

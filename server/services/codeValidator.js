@@ -33,6 +33,20 @@ export function validateAndFixCode(code, filePath, context) {
 
     // --- JS/JSX-specific fixes ---
 
+    // Keep quotes and whitespace inside inline SVG data URLs from breaking
+    // JSX attributes or splitting Tailwind arbitrary-value classes.
+    const encodedSvgDataUrls = code.replace(
+        /url\((['"])data:image\/svg\+xml,([\s\S]*?)\1\)/gi,
+        (match, quote, data) => {
+            const encodedData = data.replace(/"/g, "%22").replace(/\s/g, "%20");
+            return `url(${quote}data:image/svg+xml,${encodedData}${quote})`;
+        },
+    );
+    if (encodedSvgDataUrls !== code) {
+        code = encodedSvgDataUrls;
+        warnings.push(`${filePath}: URL-encoded quotes and whitespace in SVG data URLs`);
+    }
+
     // 2. Fix `class=` → `className=` in JSX (but not inside strings or comments)
     // Match class= that appears inside JSX tags (after < and before >)
     const classFixRegex = /(<[a-zA-Z][^>]*?)\bclass=/g;

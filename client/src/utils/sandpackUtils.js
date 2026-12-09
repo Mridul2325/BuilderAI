@@ -36,3 +36,31 @@ export function detectDependencies(files) {
     }
     return deps;
 }
+
+export function ensureStylesheetImport(files) {
+    if (!files || typeof files !== "object" || !files["/styles.css"]) {
+        return files;
+    }
+
+    const appPath = Object.prototype.hasOwnProperty.call(files, "/App.js")
+        ? "/App.js"
+        : Object.prototype.hasOwnProperty.call(files, "App.js")
+            ? "App.js"
+            : null;
+    if (!appPath) return files;
+
+    const appEntry = files[appPath];
+    const appCode = typeof appEntry === "string" ? appEntry : appEntry?.content;
+    if (typeof appCode !== "string") return files;
+
+    const stylesheetImport = /\bimport\s+(?:[^'"]+\s+from\s+)?['"](?:\.\/|\/)?styles\.css['"]/;
+    if (stylesheetImport.test(appCode)) return files;
+
+    const updatedAppCode = `import './styles.css';\n${appCode}`;
+    return {
+        ...files,
+        [appPath]: typeof appEntry === "string"
+            ? updatedAppCode
+            : { ...appEntry, content: updatedAppCode },
+    };
+}

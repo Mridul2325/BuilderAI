@@ -17,6 +17,11 @@ const ProjectSchema = new Schema({
     files: {type: Schema.Types.Mixed, default: {}},
     messages: {type: [MessageSchema], default: []},
     version: {type: Number, default: 0},
+    status: {
+        type: String,
+        enum: ["pending", "generating", "completed", "failed", "revising"],
+        default: "completed",
+    },
     owner: {type: Schema.Types.ObjectId, ref: "User", required: true},
     published: {type: Boolean, default: false},
     filesPlanned: {type: [PlannedFilesSchema], default: []},

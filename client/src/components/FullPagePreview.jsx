@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { SandpackLayout, SandpackPreview, SandpackProvider } from '@codesandbox/sandpack-react'
-import { detectDependencies } from '../utils/sandpackUtils'
+import { detectDependencies, ensureStylesheetImport } from '../utils/sandpackUtils'
 import SandpackErrorMonitor from './SandpackErrorMonitor';
 
 
@@ -9,21 +9,23 @@ const FullPagePreview = ({files}) => {
 
      const [showErrorOverlay, setShowErrorOverlay] = useState(true)
 
+        const filesWithStylesheet = useMemo(()=>ensureStylesheetImport(files), [files])
+
         // Convert liveFiles to sandPack format
         const sandpackFiles = useMemo(()=>{
-            if(!files) return {};
+            if(!filesWithStylesheet) return {};
             const spFiles = {};
-            for(const [path, content] of Object.entries(files)){
+            for(const [path, content] of Object.entries(filesWithStylesheet)){
                 spFiles[path] = { code: content }
             }
             return spFiles;
-        },[files])
+        },[filesWithStylesheet])
     
         // Detect dependencies from import statements using liveFiles
         const dependencies = useMemo(()=>{
-            if(!files) return {};
-            return detectDependencies(files);
-        },[files])
+            if(!filesWithStylesheet) return {};
+            return detectDependencies(filesWithStylesheet);
+        },[filesWithStylesheet])
 
   return (
     <div className='h-screen w-screen bg-white overflow-hidden'>

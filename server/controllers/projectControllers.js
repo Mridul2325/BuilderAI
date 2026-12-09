@@ -2,7 +2,6 @@
 import { Project } from "../models/project.js";
 import crypto from "crypto"
 import { generateProject } from "../services/ai.js";
-import { timeStamp } from "console";
 
 function hashContent(content){
     return crypto.createHash("md5").update(content).digest("hex").slice(0,12)
@@ -70,20 +69,26 @@ async function runBackgroundGeneration(projectId, prompt) {
         const result = await generateProject(prompt, {
             onPlan: async(plan)=>{
                 console.log(`[Background AI] Plan created for project ${projectId}. Planned ${plan.files.length} files.`);
-                const fileList = plan.files.map(()=>`- \`${f.path}\`: ${f.description}`).join("\n");
+                const fileList = plan.files.map((file)=>`- \`${file.path}\`: ${file.description}`).join("\n");
 
-                await Project.findByIdAndDelete(projectId, {
-                    name: plan.projectName || "Generated Project",
-                    status: "generating",
-                    filesPlanned: plan.files,
+                const project = await Project.findByIdAndUpdate(projectId, {
+                    $set: {
+                        name: plan.projectName || "Generated Project",
+                        status: "generating",
+                        filesPlanned: plan.files,
+                    },
                     $push: {
                         messages: {
                             role: "assistant",
                             content: `Planned website structure: \n${fileList}`,
-                            timeStamp: new Date(),
+                            timestamp: new Date(),
                         }
                     }
-                })
+                }, { returnDocument: "after" });
+
+                if (!project) {
+                    throw new Error(`Project ${projectId} was not found while saving the AI plan`);
+                }
             },
             onFileStart: async (path)=>{
                 console.log(`[Background AI] Starting file ${path} for project ${projectId}`);
@@ -118,6 +123,7 @@ async function runBackgroundGeneration(projectId, prompt) {
         if(project){
             project.status = "completed",
             project.version = 1;
+            project.error = null;
             if(result.description){
                 project.name = result.description;
             }
@@ -129,14 +135,18 @@ async function runBackgroundGeneration(projectId, prompt) {
             await project.save();
         }
     } catch (err) {
-        console.log(`[Background AI] Fatal generation error for project ${projectId}`);
+        console.error(`[Background AI] Fatal generation error for project ${projectId}:`, err);
         await Project.findByIdAndUpdate(projectId, {
-            status: "failed",
-            error: err.message,
+            $set: {
+                status: "failed",
+                error: err.message,
+            },
             $push: {
-                role: "assistant",
-                content: `Generation failed: ${err.message}`,
-                timestamp: new Date(),
+                messages: {
+                    role: "assistant",
+                    content: `Generation failed: ${err.message}`,
+                    timestamp: new Date(),
+                }
             }
         })
     }
@@ -218,15 +228,15 @@ export async function deleteProject(req, res) {
 // Update project files
 export async function updateProjectFiles(req, res) {
     const { files } = req.body;
-    if(!files || typeof files !== "files object is required" ){
-        res.status(400).json({ error: "files object is reqired" });
+    if(!files || typeof files !== "object" || Array.isArray(files)){
+        res.status(400).json({ error: "files object is required" });
         return;
     }
 
     const project = await Project.findOne({_id: req.params.id, owner: req.user.userId})
 
     if(!project){
-        req.status(404).json({ error: "Project not found" });
+        res.status(404).json({ error: "Project not found" });
         return;
     }
 
@@ -242,9 +252,7 @@ export async function updateProjectFiles(req, res) {
 
     const filesObj = {};
     for(const [path, entry] of Object.entries(project.files)){
-        if(typeof content === "string"){
-            filesObj[path] = entry.content
-        }
+       filesObj[path] = entry.content;
     }
 
     res.json({

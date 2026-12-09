@@ -24,7 +24,7 @@ export function normalizeContent(content) {
             .replace(/\\\\/g, "\\");
     }
 
-    // Always clean up backslash-escaped quotes (e.g. className=\"relative\") in code.
+    // Only clean up backslash-escaped quotes in code
     // This is safe because "contains escaped quotes" is always invalid syntax in JSX/React.
     content = content.replace(/(\w+)=\\"([^"]*?)\\"/g, '$1="$2"');
 

@@ -17,8 +17,8 @@ const PublishPage = () => {
 
     const fetchPublicProject = async () => {
       try{
-        const {data} = await api.get(`/api/projects/${id}`)
-      setProject(data);
+        const {data} = await api.get(`/api/projects/public/${id}`)
+        setProject(data);
       }
       catch(err){
         console.error("Error fetching public project:", err);
