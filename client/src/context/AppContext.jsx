@@ -196,7 +196,8 @@ export function AppContextProvider({ children }) {
             const debouncedSave = useMemo(
                 ()=>debounce(async(files, id)=>{
                     try {
-                        await api.put(`/api/projects/${id}/files`, {files})
+                        const { data } = await api.put(`/api/projects/${id}/files`, {files})
+                        setActiveProject((prev)=> prev && prev._id === id ? {...prev, files: data.files} : prev)
                     } catch (err) {
                         console.error("Failed to auto-save files:", err);
                         toast.error(err?.response?.data?.error || "Failed to save code modifications");

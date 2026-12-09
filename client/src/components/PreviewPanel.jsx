@@ -4,16 +4,22 @@ import { detectDependencies, ensureStylesheetImport } from '../utils/sandpackUti
 import { useAppContext } from '../context/AppContext';
 import SandpackErrorMonitor from './SandpackErrorMonitor';
 
-// Watches for file edits inside Sandpack editor
-function SandpackFileWatcher (){
+// Watches for file edits inside Sandpack editor and syncs active tab
+function SandpackFileWatcher ({ activeFile }){
     const { sandpack } = useSandpack();
-    const { files } = sandpack;
+    const { files, openFile } = sandpack;
     const { activeProject, updateProjectFiles } = useAppContext()
 
     const activeProjectRef = useRef(activeProject)
     useEffect(()=>{
         activeProjectRef.current = activeProject;
     },[activeProject])
+
+    useEffect(()=>{
+        if(activeFile && files[activeFile] && sandpack.activeFile !== activeFile){
+            openFile(activeFile);
+        }
+    },[activeFile, files, openFile, sandpack.activeFile])
 
     useEffect(()=>{
         const project = activeProjectRef.current;
@@ -50,11 +56,10 @@ const PreviewPanel = ({project, activeFile, showCode}) => {
             const fileCode = typeof content === "string" ? content : content?.content || "";
             spFiles[path] = {
                 code: fileCode,
-                active: path === activeFile,
             }
         }
         return spFiles;
-    },[filesWithStylesheet, activeFile])
+    },[filesWithStylesheet])
 
     // Detect dependencies from imports in the persisted project files.
     const dependencies = useMemo(()=>{
@@ -99,7 +104,7 @@ const PreviewPanel = ({project, activeFile, showCode}) => {
             }
         }}>
 
-        <SandpackFileWatcher/>
+        <SandpackFileWatcher activeFile={activeFile}/>
         <SandpackErrorMonitor onErrorChange={setShowErrorOverlay}/>
         <SandpackLayout style={{
             height: "100%",
