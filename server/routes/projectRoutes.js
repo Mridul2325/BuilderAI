@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createProject, deleteProject, getProject, getPublicProject, listProjects, publishProject, updateProjectFiles } from "../controllers/projectControllers.js";
+import { createProject, deleteProject, extractPdfText, getProject, getPublicProject, listProjects, publishProject, updateProjectFiles } from "../controllers/projectControllers.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { chat } from "../controllers/chatController.js";
 
@@ -11,6 +11,7 @@ projectRouter.get("/public/:id", getPublicProject)
 // Protect all following routes
 projectRouter.use(authMiddleware)
 
+projectRouter.post("/extract-pdf", extractPdfText)
 projectRouter.post("/", createProject)
 projectRouter.get("/", listProjects)
 projectRouter.get("/:id", getProject)
